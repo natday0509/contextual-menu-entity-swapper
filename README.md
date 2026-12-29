@@ -4,13 +4,26 @@ Change what left-click does on an inventory item, ground item or NPC as you move
 
 ## One log basket, two left clicks
 
-At the bank, **Fill** your log basket. Walk three tiles away and the same click becomes **Empty**. Walk back and it switches again.
+Two **Bank distance** rules change what happens when you click the same log basket. Turn on the eye beside the **Fill** rule to see its range.
+
+**Within two tiles, left-click fills the basket.** The green tiles mark the edge of the range. The white outline marks the bank booth.
+
+![The player stands inside the green tile boundary next to the booth. The inventory tooltip reads Fill Open log basket.](docs/log-basket-near-bank.png)
+
+**Three tiles away, left-click empties it.** Step outside the boundary and the tiles turn amber. Walk back inside and **Fill** returns.
+
+![The player stands one tile beyond the amber boundary. The same basket now shows Empty.](docs/log-basket-away-from-bank.png)
+
+**Try it yourself.** Copy [the log basket rules](examples/log-basket.json), open the orange and green arrows in the RuneLite sidebar and click the green down arrow. Paste the text, select **Preview** and confirm. The four rules cover both the open and closed basket, just like [Contextual Log Basket](https://github.com/natday0509/contexual-log-basket).
+
+<details>
+<summary>See the two rules for the closed basket</summary>
 
 | Within two tiles of a bank | Three or more tiles away |
 | --- | --- |
 | <img src="docs/fill.png" alt="Bank distance under three tiles with Fill first" width="244"> | <img src="docs/empty.png" alt="Bank distance over two tiles with Empty first" width="244"> |
 
-**Try it yourself.** Copy [the log basket rules](examples/log-basket.json), open the orange and green arrows in the RuneLite sidebar and click the green down arrow. Paste the text, select **Preview** and confirm. The four rules cover both the open and closed basket, just like [Contextual Log Basket](https://github.com/natday0509/contexual-log-basket).
+</details>
 
 ## Make your first rule
 
@@ -64,4 +77,4 @@ Shift-click, selected items and spells, open menus, player actions and blackjack
 
 [Report an issue](https://github.com/natday0509/contextual-menu-entity-swapper/issues) · [Build and test the development client](DEVELOPMENT.md) · [License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
-*Sidebar previews use sample data rendered by the plugin.*
+*The gameplay screenshots show the open log basket. The sidebar previews use sample rules.*
