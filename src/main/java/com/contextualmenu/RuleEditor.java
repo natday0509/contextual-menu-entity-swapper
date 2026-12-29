@@ -1,5 +1,6 @@
 package com.contextualmenu;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,10 +14,52 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import net.runelite.client.ui.DynamicGridLayout;
+import static com.contextualmenu.Rule.Reference;
 import static com.contextualmenu.Sidebar.*;
 
 final class RuleEditor extends JPanel
 {
+	/** The sidebar groups the three nearest-entity references without changing the saved format. */
+	enum When
+	{
+		LOCATION("Location", Reference.TILE),
+		DISTANCE("Distance", null),
+		BANKING("Banking", Reference.BANKING),
+		BANK_DISTANCE("Bank distance", Reference.BANK);
+
+		private final String label;
+		private final Reference reference;
+
+		When(String label, Reference reference)
+		{
+			this.label = label;
+			this.reference = reference;
+		}
+
+		static When from(Reference reference)
+		{
+			for (When value : values())
+			{
+				if (value.reference == reference)
+				{
+					return value;
+				}
+			}
+			return DISTANCE;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	private final JComboBox<When> condition = new JComboBox<>(When.values());
+	private final JComboBox<Reference> distanceTo = new JComboBox<>(new Reference[]{
+		Reference.NPC, Reference.OBJECT, Reference.GROUND_ITEM
+	});
+	private boolean legacyTarget;
 	private final JComboBox<Rule.BankState> bankState = new JComboBox<>(Rule.BankState.values());
 	private final JPanel conditionFields = column(4);
 	private final JPanel inventoryField = column(0);
@@ -27,7 +70,6 @@ final class RuleEditor extends JPanel
 	private final JTextField tiles = new JTextField("2", 4);
 	private final JTextField id = new JTextField();
 	private final JTextField title = new JTextField();
-	private final JComboBox<Rule.Reference> distanceTo = new JComboBox<>(Rule.Reference.values());
 	private final JComboBox<Object> nearby = new JComboBox<>();
 	private final JButton refreshNearby = button("Refresh", this::refreshNearby);
 	private final JButton pickReference = button("Pick reference", this::toggleReferencePicker);
@@ -74,7 +116,7 @@ final class RuleEditor extends JPanel
 		add(title);
 		JPanel when = card();
 		when.add(label("When", Color.WHITE));
-		when.add(distanceTo);
+		when.add(conditionSelector(rule));
 		tiles.setHorizontalAlignment(SwingConstants.CENTER);
 		when.add(conditionFields);
 		pickReference.setForeground(GREEN);
@@ -93,6 +135,7 @@ final class RuleEditor extends JPanel
 		add(status);
 		add(order);
 
+		condition.addActionListener(event -> changeReference());
 		distanceTo.addActionListener(event -> changeReference());
 		bankState.addActionListener(event -> changeMenuState());
 		highlight.addActionListener(event -> preview());
@@ -123,14 +166,14 @@ final class RuleEditor extends JPanel
 		});
 		id.addActionListener(event -> load());
 		listen(id.getDocument(), this::invalidateTarget);
+		changeReference();
 		if (rule != null)
 		{
-			distanceTo.setSelectedItem(rule.reference);
 			if (rule.reference.needsId())
 			{
 				useReference(new ReferenceEntity(rule.reference, rule.referenceId, rule.referenceName));
 			}
-			if (rule.reference == Rule.Reference.BANKING)
+			if (rule.reference == Reference.BANKING)
 			{
 				bankState.setSelectedItem(rule.bankState);
 			}
@@ -148,10 +191,42 @@ final class RuleEditor extends JPanel
 		else
 		{
 			invalidateTarget();
-			changeReference();
 		}
 		refreshInventory();
 		preview();
+	}
+
+	private JPanel conditionSelector(Rule rule)
+	{
+		JPanel selector = column(0);
+		condition.getAccessibleContext().setAccessibleName("When");
+		distanceTo.getAccessibleContext().setAccessibleName("Distance to nearest");
+		if (rule != null)
+		{
+			condition.setSelectedItem(When.from(rule.reference));
+			legacyTarget = rule.reference == Reference.TARGET;
+			if (legacyTarget)
+			{
+				// Preserve the original instance-specific check until the user requests a change.
+				selector.add(row(label(rule.distanceLabel(), DIM), link("Change", GREEN, () ->
+				{
+					legacyTarget = false;
+					selector.removeAll();
+					selector.add(condition);
+					Reference kind = rule.target == Rule.Target.NPC ? Reference.NPC : Reference.GROUND_ITEM;
+					distanceTo.setSelectedItem(kind);
+					useReference(new ReferenceEntity(kind, rule.id, rule.name));
+					refresh(selector);
+				})));
+				return selector;
+			}
+			if (condition.getSelectedItem() == When.DISTANCE)
+			{
+				distanceTo.setSelectedItem(rule.reference);
+			}
+		}
+		selector.add(condition);
+		return selector;
 	}
 
 	void refreshInventory()
@@ -191,17 +266,22 @@ final class RuleEditor extends JPanel
 		refresh(this);
 	}
 
-	private Rule.Reference distanceType()
+	private Reference distanceType()
 	{
-		return (Rule.Reference) distanceTo.getSelectedItem();
+		if (legacyTarget)
+		{
+			return Reference.TARGET;
+		}
+		When when = (When) condition.getSelectedItem();
+		return when == When.DISTANCE ? (Reference) distanceTo.getSelectedItem() : when.reference;
 	}
 
 	void preview()
 	{
 		range.show(null);
-		Rule.Reference origin = distanceType();
-		if (origin == Rule.Reference.BANKING || !highlight.isSelected() || (origin.needsId() && reference == null)
-			|| (origin == Rule.Reference.TARGET && (selected == null || target() == Rule.Target.ITEM)))
+		Reference origin = distanceType();
+		if (origin == Reference.BANKING || !highlight.isSelected() || (origin.needsId() && reference == null)
+			|| (origin == Reference.TARGET && (selected == null || target() == Rule.Target.ITEM)))
 		{
 			return;
 		}
@@ -262,7 +342,7 @@ final class RuleEditor extends JPanel
 
 	private void changeMenuState()
 	{
-		Rule.BankState next = distanceType() == Rule.Reference.BANKING
+		Rule.BankState next = distanceType() == Reference.BANKING
 			? (Rule.BankState) bankState.getSelectedItem() : null;
 		if (menuState != next)
 		{
@@ -281,9 +361,10 @@ final class RuleEditor extends JPanel
 		referenceFields.removeAll();
 		reference = null;
 		referenceId.setText("");
-		Rule.Reference origin = distanceType();
+		referenceName.setToolTipText(null);
+		Reference origin = distanceType();
 		conditionFields.removeAll();
-		boolean banking = origin == Rule.Reference.BANKING;
+		boolean banking = origin == Reference.BANKING;
 		type.setEnabled(!banking);
 		if (banking)
 		{
@@ -298,10 +379,18 @@ final class RuleEditor extends JPanel
 			refresh(conditionFields);
 			return;
 		}
+		if (condition.getSelectedItem() == When.DISTANCE && !legacyTarget)
+		{
+			JPanel nearest = new JPanel(new BorderLayout(6, 0));
+			nearest.setOpaque(false);
+			nearest.add(label("Nearest", DIM), BorderLayout.WEST);
+			nearest.add(distanceTo, BorderLayout.CENTER);
+			conditionFields.add(nearest);
+		}
 		conditionFields.add(row(comparison, row(tiles, label("tiles", DIM))));
 		conditionFields.add(referenceFields);
 		conditionFields.add(highlight);
-		if (origin == Rule.Reference.TILE)
+		if (origin == Reference.TILE)
 		{
 			comparison.setSelectedItem(Rule.Comparison.WITHIN);
 			tiles.setText("5");
@@ -319,10 +408,9 @@ final class RuleEditor extends JPanel
 			referenceFields.add(referenceName);
 			refreshNearby();
 		}
-		else
+		else if (origin == Reference.BANK)
 		{
-			referenceFields.add(note(origin == Rule.Reference.BANK
-				? "Nearest usable bank" : "Distance to the hovered NPC or ground item", DIM));
+			referenceFields.add(note("Nearest banker, booth or usable bank chest.", DIM));
 		}
 		changeMenuState();
 		preview();
@@ -391,11 +479,12 @@ final class RuleEditor extends JPanel
 			message("Pick a world object, NPC or ground item, or check the ID.", RED);
 			return;
 		}
-		if (distanceType() != entity.type)
+		if (entity.type != distanceType())
 		{
+			// A reference picked in game can be a different kind of entity.
 			distanceTo.setSelectedItem(entity.type);
 		}
-		if (entity.type != Rule.Reference.TILE)
+		if (entity.type != Reference.TILE)
 		{
 			referenceId.setText(Integer.toString(entity.id));
 		}
@@ -535,8 +624,8 @@ final class RuleEditor extends JPanel
 			return;
 		}
 
-		Rule.Reference origin = distanceType();
-		if (origin == Rule.Reference.BANKING)
+		Reference origin = distanceType();
+		if (origin == Reference.BANKING)
 		{
 			cancelPick();
 			save.accept(Rule.banking(selected.id, selected.name, actions, label, menuState));
@@ -544,11 +633,11 @@ final class RuleEditor extends JPanel
 		}
 		if (origin.needsId() && reference == null)
 		{
-			message(origin == Rule.Reference.TILE ? "Press Use current tile to save a position."
+			message(origin == Reference.TILE ? "Press Use current tile to save a position."
 				: "Choose a nearby entity, pick one, or enter its ID and press Find.", RED);
 			return;
 		}
-		if (origin == Rule.Reference.TARGET && target() == Rule.Target.ITEM)
+		if (origin == Reference.TARGET && target() == Rule.Target.ITEM)
 		{
 			message("Inventory items have no tile. Choose a nearby entity instead.", RED);
 			return;

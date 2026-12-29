@@ -31,13 +31,13 @@ final class Rule
 
 	enum Reference
 	{
-		NPC("NPC distance"),
+		NPC("NPC"),
 		TILE("Location"),
 		BANKING("Banking"),
-		OBJECT("Object distance"),
-		GROUND_ITEM("Ground item distance"),
+		OBJECT("Object"),
+		GROUND_ITEM("Ground item"),
 		BANK("Bank distance"),
-		TARGET("Hovered target");
+		TARGET("Original target"); // Older saved rules and shares only.
 
 		final String label;
 
@@ -195,6 +195,10 @@ final class Rule
 		{
 			return "Tile " + referenceName;
 		}
-		return reference.needsId() ? reference + " / " + referenceName + " #" + referenceId : reference.label;
+		if (reference == Reference.TARGET)
+		{
+			return target == Target.NPC ? "Distance to this NPC" : "Distance to this ground item";
+		}
+		return reference.needsId() ? reference + " distance / " + referenceName + " #" + referenceId : reference.label;
 	}
 }
