@@ -1,138 +1,67 @@
 # Contextual Menu Entity Swapper
 
-Choose what left-click does on an item or NPC based on your surroundings or
-whether the bank is open. For example, use **Deposit-All** on a log basket
-while banking and **Fill** when the bank is closed.
+Change what left-click does on an inventory item, ground item or NPC as you move around the world or open your bank. You choose the action and make the click.
 
-<img src="docs/rules.png" alt="Compact rule cards with search, a toolbar and red delete icons" width="225"> <img src="docs/editor.png" alt="NPC distance rule for an inventory item" width="225"> <img src="docs/location.png" alt="Location rule set to within five tiles of a saved position" width="225">
+## One log basket, two left clicks
 
-*Sidebar previews use sample data and RuneLite's look and feel.*
+At the bank, **Fill** your log basket. Walk three tiles away and the same click becomes **Empty**. Walk back and it switches again.
 
-## Create a rule
+| Within two tiles of a bank | Three or more tiles away |
+| --- | --- |
+| <img src="docs/fill.png" alt="Bank distance under three tiles with Fill first" width="244"> | <img src="docs/empty.png" alt="Bank distance over two tiles with Empty first" width="244"> |
 
-1. Open the orange and green arrows in the RuneLite sidebar and select the green **+**.
-2. Enter a **Rule name** or leave it blank for an automatic name.
-3. Choose **When**. For **NPC distance**, select a nearby NPC, use **Pick reference**
-   to click one in game, or enter its ID and press **Find**. For **Location**, stand
-   on the tile and press **Use current tile**. Choose the comparison and number of
-   tiles. For **Banking**, choose **Bank open** or **Bank closed**.
-4. Under **Change menu for**, choose an **Inventory item** from the dropdown.
-   It lists what you're carrying and the total quantity of each item. You can also
-   enter an ID and press **Load**, or press **Pick from game** and click an
-   inventory item, ground item or NPC. The picker shows the name and ID on hover
-   and consumes the selection click.
-5. Move actions up and down using the arrows. The first action becomes the left
-   click. Select **Save rule**.
+**Try it yourself.** Copy [the log basket rules](examples/log-basket.json), open the orange and green arrows in the RuneLite sidebar and click the green down arrow. Paste the text, select **Preview** and confirm. The four rules cover both the open and closed basket, just like [Contextual Log Basket](https://github.com/natday0509/contexual-log-basket).
 
-## Manage saved rules
+## Make your first rule
 
-The search bar stays in place while you scroll. Search by name, action or ID.
-Hover over an icon for its name or click **?** for a guide.
+1. Click the green **+** and name your rule. Leave the name blank to use the item or NPC name and the first action.
+2. Stand on the tile you want to mark. Leave **When** on **Location**, click **Use current tile** and choose a radius. The default is five tiles.
+3. Under **Change menu for**, select an item from your backpack. You can also enter an ID and click **Load**, or use **Pick from game** to click an item or NPC without using it.
+4. Move the action you want to the top with the arrows and click **Save rule**. Walk across the boundary to try it.
 
-- Click a rule name or its list icon to see the condition, target and menu order.
-  The first two toolbar buttons expand or collapse all rules.
-- Use the up and down arrows on a card to change its priority. The first
-  matching rule wins.
-- Select **Edit** to rename or change a rule. Click the red **×** and confirm to
-  delete it. Rules are saved in your RuneLite profile.
+<img src="docs/location-card.png" alt="Location condition set to within five tiles of a marked tile" width="244"> <img src="docs/inventory-card.png" alt="Log basket selected from the inventory list" width="244">
 
-## Banking
+## Choose when a rule applies
 
-<img src="docs/bank-rules.png" alt="Two named rules for the same log basket with separate export and delete controls" width="225"> <img src="docs/banking.png" alt="Bank open rule with a log basket selected from the inventory" width="225">
+| When | What the rule checks |
+| --- | --- |
+| **Location** | Your distance from a saved tile on the same floor. Use **Within 0** for that exact tile or **Within 5** for an 11×11 square. |
+| **Distance** | The nearest matching **NPC**, **Object** or **Ground item**. For example, choose a banker, a tree or a pile of logs. |
+| **Banking** | Whether the full bank interface is **open** or **closed**. Applies to backpack items. |
+| **Bank distance** | The nearest banker, bank booth or usable bank chest. Deposit boxes and closed chests don't count. |
 
-Create two **Banking** rules for the same inventory item. For **Bank open**,
-open the full bank with the item in your backpack and press **Load** to see its
-live deposit options. If the bank is closed, the editor suggests common deposit
-actions. For **Bank closed**, arrange the item's usual inventory actions.
+**Distance** lets you choose what to measure separately from the menu you want to change. For example, pick a banker as the reference and your log basket as the item. Choose from **Nearby**, click **Pick reference** in game or enter an ID and press **Find**. The rule follows the nearest match as you move.
 
-Opening or closing the bank changes which rule applies, even if you stay on
-the same tile. This condition applies to backpack items only. A deposit box
-doesn't count as an open bank. Use **Bank distance** for proximity to a bank.
+<img src="docs/distance-card.png" alt="Distance to the nearest banker NPC with a three-tile threshold" width="244">
 
-## Distance and location
+**Show range in game** draws the boundary. Green means the condition matches and amber means it doesn't. The eye on a saved rule toggles its preview. The white outline marks the tile or entity.
 
-| When | What the distance uses | Tiles |
-| --- | --- | --- |
-| NPC distance | Nearest NPC with the chosen visible ID | 0–20 |
-| Location | The saved world tile on its original plane | 0–104 |
-| Object distance | Nearest matching object, such as a tree or a chest | 0–20 |
-| Ground item distance | Nearest tile holding the chosen item | 0–20 |
-| Bank distance | Nearest banker, bank booth or usable bank chest | 0–20 |
-| Hovered target | The NPC or ground item whose menu you're changing | 0–104 |
+**Within** includes the boundary. **Under** and **Over** exclude it. **Equal** matches exactly. Diagonal steps count as one tile. If no matching entity is in range, **Over** applies. Locations support 0–104 tiles and nearby entities support 0–20.
 
-**Within** includes the boundary. **Under** and **Over** are strict. **Equal**
-matches exactly.
+## Change clicks while banking
 
-The **Nearby** dropdown lists the nearest instance of each visible ID, closest
-first. Press **Refresh** after moving. A saved rule keeps checking for the nearest
-match as you move. Distance uses the closest occupied tile and counts diagonals as
-one step. Walls do not affect it. When no matching entity is in range, **Over**
-matches. A saved location only applies on the same plane. Use **Within 0** for
-the exact tile or **Within 5** for an 11-by-11 square centred on it.
+Give one inventory item two **Banking** rules. Set **Bank open** to **Deposit-All** and **Bank closed** to **Fill** on a log basket. You can switch between them without moving a tile.
 
-**Show range in game** previews the boundary while editing. Click the eye on a
-saved rule to show its range. Click the eye again to hide it. A white outline marks the reference. Green means the condition matches.
-Amber means it does not. For **Under**, the outline shows the last included ring.
-For **Over**, it shows the threshold you need to move beyond. A nearby reference
-must be visible within the search range for its outline to appear.
+For item-specific deposit options, open the bank with the item in your backpack and press **Load**. The rule changes the backpack menu only. Bank storage slots, equipment and deposit boxes are separate interfaces.
 
-## Share rules
+<img src="docs/bank-rules.png" alt="Two named backpack rules for the open and closed bank" width="244">
 
-The white **Export** icon on a card copies one rule to the clipboard. The same
-icon in the toolbar copies the full list in priority order. Send the JSON text to another player. Location rules include
-the saved coordinates. To import, click the green down arrow, paste the text and click
-**Preview**. Review the target IDs and left clicks before confirming, especially
-actions such as Drop. Imports append to the current list, which holds up to 100 rules.
+## Organise and share rules
 
-To try the original [Contextual Log Basket](https://github.com/natday0509/contexual-log-basket)
-behaviour, copy [the four example rules](examples/log-basket.json) into **Import**.
-Both the closed basket (28140) and open basket (28142) use **Fill** under three
-tiles from a bank and **Empty** over two tiles away. Closed chests and deposit
-boxes do not count as banks.
+<img src="docs/rules.png" alt="Searchable rules with priority, preview, export and delete controls" width="244">
 
-## Menu behaviour
+- **Click a name** to see the condition and action order. Search by name, action or ID. The first two toolbar icons expand and collapse all cards.
+- **Move rules with the arrows.** The first matching rule wins. Put specific rules above general ones.
+- **Edit** renames or changes a rule. The red **×** asks for confirmation before deleting it.
+- **Export** copies one rule from a card or the entire list from the toolbar. Location rules include coordinates.
+- **Import** previews shared rules before you add them. Check the IDs and left clicks, especially actions such as **Drop**. Imports go below your existing rules. Each RuneLite profile can hold up to 100 rules.
 
-The plugin reorders existing options on the hovered target. It can promote an
-inventory submenu action while preserving its original callback. Unranked
-options keep their relative order. If the chosen action is unavailable, the menu
-stays unchanged. The plugin does not automate clicks.
+## If a swap doesn't appear
 
-Shift-click, selected items and spells, open menus, player actions and blackjacking
-NPCs are left alone. NPC Attack follows the game's settings. Inventory rules also
-work in the inventory beside the bank when the action is available. Equipped
-items and bank storage slots are outside the scope of these rules. For ground
-items, ID lookup lists Take. Pick one in game to see extra live actions.
-Other menu swappers can affect which options are available.
+Check the first matching rule and make sure its top action is available. The plugin reorders existing actions, including inventory submenu options. If the chosen action is missing, the menu stays unchanged. For ground items, pick the item in game to see actions beyond **Take**.
 
-## Build and test
+Shift-click, selected items and spells, open menus, player actions and blackjacking NPCs are left alone. NPC **Attack** follows your game settings. Other menu swappers can affect the available actions.
 
-Based on the [official RuneLite example plugin](https://github.com/runelite/example-plugin/tree/46e14f2c448fab6cbc599df1015b9631dcf1fc52).
-Version **0.0.1** targets Java 11. Use JDK 17 for the development build.
-From the checkout on `feat/distance-rules`, run
+[Report an issue](https://github.com/natday0509/contextual-menu-entity-swapper/issues) · [Build and test the development client](DEVELOPMENT.md) · [License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
 
-```sh
-./gradlew clean test build
-./gradlew run
-```
-
-Use `gradlew.bat` on Windows. The run task opens a development client.
-Follow [Using Jagex Accounts](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts)
-if needed. Enable **Contextual Menu Entity Swapper** in the plugin list.
-Building the jar does not install it in the regular RuneLite launcher.
-This project has not been submitted to the Plugin Hub.
-
-### In-game checks
-
-- Save your current tile. Check the preview at five tiles diagonally, at six
-  tiles and on a different floor. Test the exact tile with a radius of zero.
-- Select a nearby banker and pick an inventory item. Check that selecting it
-  does not use it. Walk across the threshold and verify the menu changes.
-- Import the basket example. With logs in the basket, check Fill two tiles
-  from a bank and Empty three tiles away. Repeat with both forms and with Shift.
-- Name two banking rules for the same item. Check its left click with the bank
-  open and closed without moving. Rename one, then use **×** on its collapsed
-  card to check both cancelling and confirming deletion.
-- Export a rule, preview it in Import, and cancel. Reopen the client to check
-  that the original list and labels persist.
-
-Licensed under [BSD 2-Clause](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md).
+*Sidebar previews use sample data rendered by the plugin.*
