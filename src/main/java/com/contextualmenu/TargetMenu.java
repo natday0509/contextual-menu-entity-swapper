@@ -7,7 +7,10 @@ import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPCComposition;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.util.Text;
+import static com.contextualmenu.Rule.BankState;
 import static com.contextualmenu.Rule.Target;
 
 /** A snapshot of an entity's options that is safe to hand to Swing. */
@@ -28,20 +31,36 @@ final class TargetMenu
 
 	static TargetMenu lookup(Client client, Target target, int id)
 	{
-		return read(client, target, id, null);
+		return read(client, target, id, null, null);
+	}
+
+	static TargetMenu banking(Client client, int id, BankState state)
+	{
+		return read(client, Target.ITEM, id, null, state);
 	}
 
 	static TargetMenu capture(Client client, MenuEntry clicked)
 	{
+		return capture(client, clicked, null);
+	}
+
+	static TargetMenu capture(Client client, MenuEntry clicked, BankState state)
+	{
 		Target target = MenuSwapper.targetOf(clicked);
-		if (target == null)
+		if (target == null || (state != null && target != Target.ITEM))
 		{
 			return null;
 		}
-		return read(client, target, MenuSwapper.idOf(clicked, target), clicked);
+		int id = MenuSwapper.idOf(clicked, target);
+		// A user may select the item while configuring its opposite bank state.
+		if (state != null && (clicked.getParam1() == InterfaceID.Bankside.ITEMS) != (state == BankState.OPEN))
+		{
+			return banking(client, id, state);
+		}
+		return read(client, target, id, clicked, state);
 	}
 
-	private static TargetMenu read(Client client, Target target, int id, MenuEntry clicked)
+	private static TargetMenu read(Client client, Target target, int id, MenuEntry clicked, BankState state)
 	{
 		if (id < 0)
 		{
@@ -84,7 +103,21 @@ final class TargetMenu
 				return null;
 			}
 			name = item.getName();
-			if (target == Target.ITEM)
+			if (state == BankState.OPEN)
+			{
+				Widget widget = BankInventory.findItem(client, id);
+				if (widget != null)
+				{
+					add(actions, widget.getActions());
+					addSubmenus(actions, widget.getSubOps());
+				}
+				if (actions.isEmpty())
+				{
+					// Editor suggestions only. A swap still requires the exact live option.
+					add(actions, "Deposit-1", "Deposit-5", "Deposit-10", "Deposit-X", "Deposit-All");
+				}
+			}
+			else if (target == Target.ITEM)
 			{
 				String[] options = item.getInventoryActions();
 				if (options != null)
@@ -99,14 +132,7 @@ final class TargetMenu
 					}
 				}
 				add(actions, "Use");
-				String[][] subops = item.getSubops();
-				if (subops != null)
-				{
-					for (String[] sub : subops)
-					{
-						add(actions, sub);
-					}
-				}
+				addSubmenus(actions, item.getSubops());
 			}
 			else if (clicked == null)
 			{
@@ -133,6 +159,17 @@ final class TargetMenu
 				{
 					collect(actions, entry.getSubMenu().getMenuEntries(), clicked, target);
 				}
+			}
+		}
+	}
+
+	private static void addSubmenus(Set<String> actions, String[][] subops)
+	{
+		if (subops != null)
+		{
+			for (String[] sub : subops)
+			{
+				add(actions, sub);
 			}
 		}
 	}

@@ -58,13 +58,24 @@ final class MenuSwapper
 			{
 				continue;
 			}
-			int distance = distanceTo(top, rule);
-			if (distance >= 0 && rule.comparison.matches(distance, rule.tiles))
+			if (matches(top, rule))
 			{
 				reorder(menu, entries, top, rule);
 				return;
 			}
 		}
+	}
+
+	private boolean matches(MenuEntry entry, Rule rule)
+	{
+		if (rule.reference == Rule.Reference.BANKING)
+		{
+			boolean open = BankInventory.isOpen(client);
+			return (rule.bankState == Rule.BankState.OPEN) == open
+				&& entry.getParam1() == (open ? InterfaceID.Bankside.ITEMS : InterfaceID.Inventory.ITEMS);
+		}
+		int distance = distanceTo(entry, rule);
+		return distance >= 0 && rule.comparison.matches(distance, rule.tiles);
 	}
 
 	private int distanceTo(MenuEntry entry, Rule rule)
@@ -109,8 +120,8 @@ final class MenuSwapper
 			case CC_OP:
 			case CC_OP_LOW_PRIORITY:
 			case WIDGET_TARGET:
-				int group = entry.getParam1() >>> 16;
-				return (group == InterfaceID.INVENTORY || group == InterfaceID.BANKSIDE)
+				int widget = entry.getParam1();
+				return (widget == InterfaceID.Inventory.ITEMS || widget == InterfaceID.Bankside.ITEMS)
 					&& entry.getItemId() >= 0 ? Target.ITEM : null;
 			case NPC_FIRST_OPTION:
 			case NPC_SECOND_OPTION:

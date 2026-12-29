@@ -43,7 +43,12 @@ final class TargetPicker extends Overlay
 
 	void start(Consumer<TargetMenu> callback)
 	{
-		arm(false, entry -> TargetMenu.capture(client, entry), callback);
+		start(null, callback);
+	}
+
+	void start(Rule.BankState bankState, Consumer<TargetMenu> callback)
+	{
+		arm(false, entry -> TargetMenu.capture(client, entry, bankState), callback);
 	}
 
 	void startReference(Consumer<ReferenceEntity> callback)

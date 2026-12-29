@@ -32,6 +32,25 @@ public class RulePanelTest
 		EntityLookup lookup = new EntityLookup(null, null)
 		{
 			@Override
+			void inventory(Consumer<List<InventoryItems.Choice>> callback)
+			{
+				callback.accept(List.of(new InventoryItems.Choice(ItemID.LOG_BASKET_CLOSED, "Log basket", 1)));
+			}
+
+			@Override
+			void loadBankItem(int id, Rule.BankState state, Consumer<TargetMenu> callback)
+			{
+				if (state == Rule.BankState.OPEN)
+				{
+					callback.accept(new TargetMenu(Rule.Target.ITEM, id, "Log basket", List.of("Deposit-1", "Deposit-All")));
+				}
+				else
+				{
+					load(Rule.Target.ITEM, id, callback);
+				}
+			}
+
+			@Override
 			void load(Rule.Target type, int id, Consumer<TargetMenu> callback)
 			{
 				callback.accept(new TargetMenu(type, id, "Log basket", List.of("Fill", "Empty")));
@@ -68,9 +87,9 @@ public class RulePanelTest
 			open();
 			click("+ Add rule");
 			find(panel, JComboBox.class).get(0).setSelectedItem(Rule.Reference.BANK);
-			find(panel, JTextField.class).get(1).setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
+			field("targetId").setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
 			click("Load");
-			find(panel, JTextField.class).get(2).setText("Away from bank");
+			field("ruleName").setText("Away from bank");
 			click("▼");
 			click("Save rule");
 			assertEquals(List.of("Empty", "Fill"), saved.get().get(0).actions);
@@ -83,12 +102,14 @@ public class RulePanelTest
 			click("Away from bank");
 			assertTrue(find(panel, JLabel.class).stream().anyMatch(l -> "1.  Empty".equals(l.getText())));
 			click("Edit");
-			find(panel, JTextField.class).get(0).setText("6");
+			field("tiles").setText("6");
 			click("Save rule");
 			assertEquals(1, saved.get().size());
 			assertEquals(6, saved.get().get(0).tiles);
-			click("Away from bank");
-			click("Delete");
+			deleteCard("Away from bank");
+			click("Cancel");
+			assertEquals(1, saved.get().size());
+			deleteCard("Away from bank");
 			assertEquals(1, saved.get().size());
 			click("Delete");
 			assertTrue(saved.get().isEmpty());
@@ -133,7 +154,7 @@ public class RulePanelTest
 			open();
 			click("+ Add rule");
 			find(panel, JComboBox.class).get(0).setSelectedItem(Rule.Reference.OBJECT);
-			find(panel, JTextField.class).get(2).setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
+			field("targetId").setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
 			click("Load");
 			click("Refresh");
 			JComboBox<?> nearby = find(panel, JComboBox.class).stream()
@@ -164,7 +185,7 @@ public class RulePanelTest
 			assertEquals(Rule.Reference.NPC, when.getSelectedItem());
 			when.setSelectedItem(Rule.Reference.TILE);
 			click("Use current tile");
-			find(panel, JTextField.class).get(1).setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
+			field("targetId").setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
 			click("Load");
 			click("Save rule");
 			Rule rule = saved.get().get(0);
@@ -175,11 +196,99 @@ public class RulePanelTest
 			click("Show range");
 			click("Hide range");
 			click("Edit");
-			find(panel, JTextField.class).get(0).setText("0");
+			field("tiles").setText("0");
 			click("Save rule");
 			assertEquals(0, saved.get().get(0).tiles);
 			assertEquals(rule.referenceId, saved.get().get(0).referenceId);
 		});
+	}
+
+	@Test
+	public void twoBankStatesCanHaveIndependentNamesAndMenuOrders() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			open();
+			click("+ Add rule");
+			field("ruleName").setText("Put away basket");
+			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANKING);
+			assertFalse(combo(Rule.Target.class).isEnabled());
+			assertEquals(Rule.BankState.OPEN, combo(Rule.BankState.class).getSelectedItem());
+			assertTrue(find(panel, JTextField.class).stream().noneMatch(f -> "tiles".equals(f.getName())));
+			find(panel, InventoryDropdown.class).get(0).setSelectedIndex(1);
+			assertEquals(Integer.toString(ItemID.LOG_BASKET_CLOSED), field("targetId").getText());
+			click("▼");
+			panel.inventoryChanged();
+			click("Save rule");
+			Rule first = saved.get().get(0);
+			assertEquals("Put away basket", first.label);
+			assertEquals(Rule.BankState.OPEN, first.bankState);
+			assertEquals(List.of("Deposit-All", "Deposit-1"), first.actions);
+
+			click("Edit");
+			assertEquals("Put away basket", field("ruleName").getText());
+			field("ruleName").setText("Deposit basket");
+			click("Save rule");
+			click("Deposit basket");
+			assertFalse(hasButton("Show range"));
+			click("+ Add rule");
+			find(panel, InventoryDropdown.class).get(0).setSelectedIndex(1);
+			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANKING);
+			combo(Rule.BankState.class).setSelectedItem(Rule.BankState.CLOSED);
+			field("ruleName").setText("Fill while chopping");
+			click("Save rule");
+			assertEquals(2, saved.get().size());
+			assertEquals("Deposit basket", saved.get().get(0).label);
+			assertEquals("Deposit-All", saved.get().get(0).actions.get(0));
+			Rule second = saved.get().get(1);
+			assertEquals(first.id, second.id);
+			assertEquals(Rule.BankState.CLOSED, second.bankState);
+			assertEquals(List.of("Fill", "Empty"), second.actions);
+
+			open();
+			deleteCard("Deposit basket");
+			click("Delete");
+			assertEquals(List.of(second), saved.get());
+		});
+	}
+
+	@Test
+	public void inventorySelectorIsOnlyAvailableForInventoryItems() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			open();
+			click("+ Add rule");
+			assertEquals(1, find(panel, InventoryDropdown.class).size());
+			combo(Rule.Target.class).setSelectedItem(Rule.Target.NPC);
+			assertTrue(find(panel, InventoryDropdown.class).isEmpty());
+			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANKING);
+			assertEquals(Rule.Target.ITEM, combo(Rule.Target.class).getSelectedItem());
+			assertEquals(1, find(panel, InventoryDropdown.class).size());
+			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANK);
+			assertTrue(combo(Rule.Target.class).isEnabled());
+			assertTrue(find(panel, JTextField.class).stream().anyMatch(f -> "tiles".equals(f.getName())));
+		});
+	}
+
+	private JComboBox<?> combo(Class<?> itemType)
+	{
+		return find(panel, JComboBox.class).stream().filter(c -> itemType.isInstance(c.getSelectedItem()))
+			.findFirst().orElseThrow();
+	}
+
+	private void deleteCard(String label)
+	{
+		JButton button = find(panel, JButton.class).stream()
+			.filter(b -> ("Delete " + label).equals(b.getAccessibleContext().getAccessibleName()))
+			.findFirst().orElseThrow();
+		assertEquals("×", button.getText());
+		button.doClick(0);
+	}
+
+	private JTextField field(String name)
+	{
+		return find(panel, JTextField.class).stream().filter(f -> name.equals(f.getName())).findFirst().orElseThrow();
 	}
 
 	private boolean hasButton(String text)

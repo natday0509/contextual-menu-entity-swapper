@@ -33,6 +33,7 @@ final class Rule
 	{
 		NPC("NPC distance"),
 		TILE("Location"),
+		BANKING("Banking"),
 		OBJECT("Object distance"),
 		GROUND_ITEM("Ground item distance"),
 		BANK("Bank distance"),
@@ -47,12 +48,30 @@ final class Rule
 
 		boolean needsId()
 		{
-			return this != BANK && this != TARGET;
+			return this != BANK && this != TARGET && this != BANKING;
 		}
 
 		int limit()
 		{
 			return this == TARGET || this == TILE ? 104 : 20;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	enum BankState
+	{
+		OPEN("Bank open"), CLOSED("Bank closed");
+
+		private final String label;
+
+		BankState(String label)
+		{
+			this.label = label;
 		}
 
 		@Override
@@ -103,6 +122,7 @@ final class Rule
 	final int tiles;
 	final List<String> actions;
 	final Reference reference;
+	final BankState bankState;
 	final int referenceId;
 	final String referenceName;
 
@@ -119,9 +139,26 @@ final class Rule
 	Rule(Target target, int id, String name, Comparison comparison, int tiles, List<String> actions,
 		String label, Reference reference, int referenceId, String referenceName)
 	{
+		this(target, id, name, comparison, tiles, actions, label, reference, referenceId, referenceName, null);
+	}
+
+	static Rule banking(int id, String name, List<String> actions, String label, BankState state)
+	{
+		return new Rule(Target.ITEM, id, name, null, 0, actions, label, Reference.BANKING, -1, "",
+			Objects.requireNonNull(state));
+	}
+
+	private Rule(Target target, int id, String name, Comparison comparison, int tiles, List<String> actions,
+		String label, Reference reference, int referenceId, String referenceName, BankState bankState)
+	{
+		if ((reference == Reference.BANKING) != (bankState != null))
+		{
+			throw new IllegalArgumentException("Banking requires an open or closed bank state");
+		}
+		this.bankState = bankState;
 		this.label = Objects.requireNonNull(label);
 		this.target = Objects.requireNonNull(target);
-		this.comparison = Objects.requireNonNull(comparison);
+		this.comparison = bankState == null ? Objects.requireNonNull(comparison) : null;
 		this.name = Objects.requireNonNull(name);
 		this.actions = List.copyOf(actions);
 		this.reference = Objects.requireNonNull(reference);

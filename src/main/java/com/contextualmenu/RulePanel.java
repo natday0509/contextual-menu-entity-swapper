@@ -1,6 +1,7 @@
 package com.contextualmenu;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
@@ -66,7 +67,16 @@ final class RulePanel extends PluginPanel
 	{
 		if (editor != null)
 		{
+			editor.refreshInventory();
 			editor.preview();
+		}
+	}
+
+	void inventoryChanged()
+	{
+		if (editor != null)
+		{
+			editor.refreshInventory();
 		}
 	}
 
@@ -121,7 +131,7 @@ final class RulePanel extends PluginPanel
 		}
 		if (rules.isEmpty())
 		{
-			cards.add(note("Add a rule to change an item or NPC's left click by distance.", DIM));
+			cards.add(note("Add a rule to change an item or NPC's left click.", DIM));
 		}
 		else if (cards.getComponentCount() == 0)
 		{
@@ -168,17 +178,24 @@ final class RulePanel extends PluginPanel
 			{
 				card.add(label((i + 1) + ".  " + rule.actions.get(i), i == 0 ? actionColor(first) : DIM));
 			}
-			card.add(button(shown == rule ? "Hide range" : "Show range", () ->
+			if (rule.reference != Rule.Reference.BANKING)
 			{
-				shown = shown == rule ? null : rule;
-				range.showRule(shown);
-				renderCards();
-			}));
-			JButton delete = link("Delete", RED, () -> confirmDelete(index));
-			card.add(row(buttons(arrow(true, index > 0, () -> moveEntry(index, -1)),
-				arrow(false, index + 1 < rules.size(), () -> moveEntry(index, 1))), delete));
+				card.add(button(shown == rule ? "Hide range" : "Show range", () ->
+				{
+					shown = shown == rule ? null : rule;
+					range.showRule(shown);
+					renderCards();
+				}));
+			}
+			card.add(row(label("Priority", DIM), buttons(arrow(true, index > 0, () -> moveEntry(index, -1)),
+				arrow(false, index + 1 < rules.size(), () -> moveEntry(index, 1)))));
 		}
-		card.add(row(label(rule.target.label, DIM), link("Export", Color.WHITE, () -> export(List.of(rule)))));
+		JButton delete = link("×", Color.WHITE, () -> confirmDelete(index));
+		delete.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
+		delete.setToolTipText("Delete " + rule.label);
+		delete.getAccessibleContext().setAccessibleName("Delete " + rule.label);
+		JButton export = link("Export", Color.WHITE, () -> export(List.of(rule)));
+		card.add(row(label(rule.target.label, DIM), row(export, delete)));
 		return card;
 	}
 

@@ -138,6 +138,10 @@ final class Sidebar
 
 	static String condition(Rule rule)
 	{
+		if (rule.reference == Rule.Reference.BANKING)
+		{
+			return rule.bankState.toString();
+		}
 		return rule.comparison + " " + rule.tiles + (rule.tiles == 1 ? " tile" : " tiles");
 	}
 

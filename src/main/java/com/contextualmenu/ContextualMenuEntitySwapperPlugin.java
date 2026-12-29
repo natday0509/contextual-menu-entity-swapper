@@ -14,8 +14,10 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.KeyCode;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.PostMenuSort;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -31,7 +33,7 @@ import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 
 @PluginDescriptor(
 	name = "Contextual Menu Entity Swapper",
-	description = "Reorder item and NPC menu options using distance rules",
+	description = "Reorder item and NPC menu options by distance, location or bank state",
 	tags = {"menu", "swapper", "item", "npc", "distance", "bank"}
 )
 public class ContextualMenuEntitySwapperPlugin extends Plugin
@@ -157,8 +159,32 @@ public class ContextualMenuEntitySwapperPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		if (event.getContainerId() == InventoryID.INV)
+		{
+			refreshInventory();
+		}
+	}
+
+	private void refreshInventory()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.inventoryChanged();
+			}
+		});
+	}
+
+	@Subscribe
 	public void onGameStateChanged(GameStateChanged event)
 	{
+		if (event.getGameState() == GameState.LOGGED_IN || event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			refreshInventory();
+		}
 		if (event.getGameState() == GameState.LOGIN_SCREEN)
 		{
 			SwingUtilities.invokeLater(() ->

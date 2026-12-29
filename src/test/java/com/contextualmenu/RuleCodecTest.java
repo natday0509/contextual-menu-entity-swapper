@@ -11,6 +11,8 @@ import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 public class RuleCodecTest
@@ -18,6 +20,8 @@ public class RuleCodecTest
 	private static final String ITEM = "{\"target\":\"ITEM\",\"id\":" + ItemID.LOG_BASKET_CLOSED
 		+ ",\"name\":\"Log basket\",\"tiles\":2,\"comparison\":\"OVER\","
 		+ "\"actions\":[\"Empty\",\"Fill\"],\"label\":\"Away\"}";
+	private static final String BANKING = "{\"bankState\":\"OPEN\",\"target\":\"ITEM\",\"id\":" + ItemID.LOG_BASKET_CLOSED
+		+ ",\"name\":\"Log basket\",\"label\":\"At the bank\",\"actions\":[\"Fill\",\"Empty\"],\"reference\":\"BANKING\"}";
 	private final RuleCodec codec = new RuleCodec(RuneLiteAPI.GSON);
 
 	@Test
@@ -38,6 +42,57 @@ public class RuleCodecTest
 		assertEquals(List.of("Empty", "Fill"), rule.actions);
 		assertThrows(UnsupportedOperationException.class, rules::clear);
 		assertThrows(UnsupportedOperationException.class, rule.actions::clear);
+	}
+
+	@Test
+	public void bankingSharesRoundTripWithoutDistanceFields()
+	{
+		List<Rule> rules = codec.decode(document(BANKING + "," + BANKING.replace("OPEN", "CLOSED")));
+		String json = codec.encode(rules);
+		for (String field : List.of("comparison", "tiles", "referenceId", "referenceName"))
+		{
+			assertFalse(json.contains("\"" + field + "\""));
+		}
+		List<Rule> restored = codec.decode(json);
+		assertEquals(Rule.BankState.OPEN, restored.get(0).bankState);
+		assertEquals(Rule.BankState.CLOSED, restored.get(1).bankState);
+		assertEquals(Rule.Reference.BANKING, restored.get(0).reference);
+		assertEquals(Rule.Target.ITEM, restored.get(0).target);
+		assertEquals(ItemID.LOG_BASKET_CLOSED, restored.get(0).id);
+		assertEquals("At the bank", restored.get(0).label);
+		assertEquals(List.of("Fill", "Empty"), restored.get(0).actions);
+	}
+
+	@Test
+	public void bankingAndBankDistanceStayDistinctInOneShare()
+	{
+		List<Rule> rules = codec.decode(document(ITEM + "," + BANKING));
+		List<Rule> restored = codec.decode(codec.encode(rules));
+		assertEquals(Rule.Reference.BANK, restored.get(0).reference);
+		assertEquals(2, restored.get(0).tiles);
+		assertNull(restored.get(0).bankState);
+		assertEquals(Rule.Reference.BANKING, restored.get(1).reference);
+		assertEquals(Rule.BankState.OPEN, restored.get(1).bankState);
+	}
+
+	@Test
+	public void rejectsInvalidBankingTargetsStatesAndDistanceFields()
+	{
+		reject(BANKING.replace("ITEM", "NPC"));
+		reject(BANKING.replace("ITEM", "GROUND_ITEM"));
+		reject(BANKING.replace("OPEN", "UNKNOWN"));
+		reject(BANKING.replace("\"bankState\":\"OPEN\",", ""));
+		reject(BANKING.replace("\"OPEN\"", "true"));
+		reject(BANKING.replace("BANKING", "BANK"));
+		reject(BANKING.replace("Fill", "<html>"));
+		for (String extra : List.of("\"comparison\":\"UNDER\"", "\"tiles\":0", "\"referenceId\":-1",
+			"\"referenceName\":\"\"", "\"bankState\":\"CLOSED\""))
+		{
+			reject(BANKING.replace("}", "," + extra + "}"));
+		}
+		reject(ITEM.replace("}", ",\"bankState\":\"CLOSED\"}"));
+		reject(ITEM.replace("}", ",\"reference\":\"BANK\",\"bankState\":\"OPEN\"}"));
+		reject(ITEM.replace("}", ",\"reference\":\"BANKING\",\"bankState\":\"OPEN\"}"));
 	}
 
 	@Test

@@ -6,8 +6,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.JButton;
-import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -17,6 +17,11 @@ import static com.contextualmenu.Sidebar.*;
 
 final class RuleEditor extends JPanel
 {
+	private final JComboBox<Rule.BankState> bankState = new JComboBox<>(Rule.BankState.values());
+	private final JPanel conditionFields = column(4);
+	private final JPanel inventoryField = column(0);
+	private final InventoryDropdown inventory;
+	private Rule.BankState menuState;
 	private final JComboBox<Rule.Comparison> comparison = new JComboBox<>(Rule.Comparison.values());
 	private final JComboBox<Rule.Target> type = new JComboBox<>(Rule.Target.values());
 	private final JTextField tiles = new JTextField("2", 4);
@@ -53,22 +58,33 @@ final class RuleEditor extends JPanel
 		this.range = range;
 		this.lookup = lookup;
 		this.save = save;
+		inventory = new InventoryDropdown(lookup, itemId ->
+		{
+			id.setText(Integer.toString(itemId));
+			load();
+		});
 
+		title.setName("ruleName");
+		id.setName("targetId");
+		referenceId.setName("referenceId");
+		tiles.setName("tiles");
 		add(row(label(rule == null ? "Add rule" : "Edit rule", Color.WHITE), link("Cancel", DIM, cancel)));
+		add(label("Rule name", Color.WHITE));
+		title.setToolTipText("Leave blank to use the item or NPC name and left click");
+		add(title);
 		JPanel when = card();
 		when.add(label("When", Color.WHITE));
 		when.add(distanceTo);
 		tiles.setHorizontalAlignment(SwingConstants.CENTER);
-		when.add(row(comparison, row(tiles, label("tiles", DIM))));
-		when.add(referenceFields);
+		when.add(conditionFields);
 		pickReference.setForeground(GREEN);
 		highlight.setOpaque(false);
-		when.add(highlight);
 		add(when);
 
 		JPanel entity = card();
 		entity.add(label("Change menu for", Color.WHITE));
 		entity.add(type);
+		entity.add(inventoryField);
 		entity.add(idLabel);
 		entity.add(row(id, button("Load", this::load)));
 		pick.setForeground(GREEN);
@@ -78,6 +94,7 @@ final class RuleEditor extends JPanel
 		add(order);
 
 		distanceTo.addActionListener(event -> changeReference());
+		bankState.addActionListener(event -> changeMenuState());
 		highlight.addActionListener(event -> preview());
 		comparison.addActionListener(event -> preview());
 		listen(tiles.getDocument(), this::preview);
@@ -102,6 +119,7 @@ final class RuleEditor extends JPanel
 		{
 			id.setText("");
 			invalidateTarget();
+			refreshInventory();
 		});
 		id.addActionListener(event -> load());
 		listen(id.getDocument(), this::invalidateTarget);
@@ -112,8 +130,15 @@ final class RuleEditor extends JPanel
 			{
 				useReference(new ReferenceEntity(rule.reference, rule.referenceId, rule.referenceName));
 			}
-			comparison.setSelectedItem(rule.comparison);
-			tiles.setText(Integer.toString(rule.tiles));
+			if (rule.reference == Rule.Reference.BANKING)
+			{
+				bankState.setSelectedItem(rule.bankState);
+			}
+			else
+			{
+				comparison.setSelectedItem(rule.comparison);
+				tiles.setText(Integer.toString(rule.tiles));
+			}
 			if (!rule.label.equals(autoLabel(rule.name, rule.actions.get(0))))
 			{
 				title.setText(rule.label);
@@ -125,7 +150,19 @@ final class RuleEditor extends JPanel
 			invalidateTarget();
 			changeReference();
 		}
+		refreshInventory();
 		preview();
+	}
+
+	void refreshInventory()
+	{
+		inventoryField.removeAll();
+		if (target() == Rule.Target.ITEM)
+		{
+			inventoryField.add(inventory);
+			inventory.reload();
+		}
+		refresh(inventoryField);
 	}
 
 	private Rule.Target target()
@@ -146,6 +183,7 @@ final class RuleEditor extends JPanel
 	{
 		cancelPick();
 		selected = null;
+		inventory.select(-1);
 		actions.clear();
 		order.removeAll();
 		idLabel.setText(target() == Rule.Target.NPC ? "NPC ID" : "Item ID");
@@ -162,7 +200,7 @@ final class RuleEditor extends JPanel
 	{
 		range.show(null);
 		Rule.Reference origin = distanceType();
-		if (!highlight.isSelected() || (origin.needsId() && reference == null)
+		if (origin == Rule.Reference.BANKING || !highlight.isSelected() || (origin.needsId() && reference == null)
 			|| (origin == Rule.Reference.TARGET && (selected == null || target() == Rule.Target.ITEM)))
 		{
 			return;
@@ -222,6 +260,21 @@ final class RuleEditor extends JPanel
 		refresh(nearby);
 	}
 
+	private void changeMenuState()
+	{
+		Rule.BankState next = distanceType() == Rule.Reference.BANKING
+			? (Rule.BankState) bankState.getSelectedItem() : null;
+		if (menuState != next)
+		{
+			menuState = next;
+			cancelPick();
+			if (target() == Rule.Target.ITEM && !id.getText().isBlank())
+			{
+				load();
+			}
+		}
+	}
+
 	private void changeReference()
 	{
 		cancelPick();
@@ -229,6 +282,25 @@ final class RuleEditor extends JPanel
 		reference = null;
 		referenceId.setText("");
 		Rule.Reference origin = distanceType();
+		conditionFields.removeAll();
+		boolean banking = origin == Rule.Reference.BANKING;
+		type.setEnabled(!banking);
+		if (banking)
+		{
+			if (target() != Rule.Target.ITEM)
+			{
+				type.setSelectedItem(Rule.Target.ITEM);
+			}
+			conditionFields.add(bankState);
+			conditionFields.add(note("Uses the full bank interface.", DIM));
+			changeMenuState();
+			preview();
+			refresh(conditionFields);
+			return;
+		}
+		conditionFields.add(row(comparison, row(tiles, label("tiles", DIM))));
+		conditionFields.add(referenceFields);
+		conditionFields.add(highlight);
 		if (origin == Rule.Reference.TILE)
 		{
 			comparison.setSelectedItem(Rule.Comparison.WITHIN);
@@ -252,8 +324,9 @@ final class RuleEditor extends JPanel
 			referenceFields.add(note(origin == Rule.Reference.BANK
 				? "Nearest usable bank" : "Distance to the hovered NPC or ground item", DIM));
 		}
+		changeMenuState();
 		preview();
-		refresh(referenceFields);
+		refresh(conditionFields);
 	}
 
 	private void captureTile()
@@ -342,8 +415,9 @@ final class RuleEditor extends JPanel
 		}
 		revision++;
 		pick.setText("Cancel picker");
-		message("Click an item or NPC in game. The click selects it without using it.", GREEN);
-		picker.start(this::use);
+		message(menuState == null ? "Click an item or NPC in game. The click selects it without using it."
+			: "Click an item in your backpack to select it.", GREEN);
+		picker.start(menuState, this::use);
 	}
 
 	private void load()
@@ -365,13 +439,21 @@ final class RuleEditor extends JPanel
 		}
 		int request = revision;
 		message("Loading actions...", DIM);
-		lookup.load(target(), number, result ->
+		Consumer<TargetMenu> callback = result ->
 		{
 			if (request == revision)
 			{
 				use(result);
 			}
-		});
+		};
+		if (menuState == null)
+		{
+			lookup.load(target(), number, callback);
+		}
+		else
+		{
+			lookup.loadBankItem(number, menuState, callback);
+		}
 	}
 
 	private void use(TargetMenu menu)
@@ -382,9 +464,16 @@ final class RuleEditor extends JPanel
 			message("No supported actions found. Check the ID or pick an item or NPC while logged in.", RED);
 			return;
 		}
-		type.setSelectedItem(menu.target);
+		if (target() != menu.target)
+		{
+			type.setSelectedItem(menu.target);
+		}
 		id.setText(Integer.toString(menu.id));
 		selected = menu;
+		if (menu.target == Rule.Target.ITEM)
+		{
+			inventory.select(menu.id);
+		}
 		preview();
 		actions.clear();
 		actions.addAll(menu.actions);
@@ -395,9 +484,11 @@ final class RuleEditor extends JPanel
 	{
 		order.removeAll();
 		order.add(label(selected.name + "  #" + selected.id, Color.WHITE));
-		order.add(label("Rule label (optional)", DIM));
-		order.add(title);
 		order.add(label("Menu order", Color.WHITE));
+		if (menuState == Rule.BankState.OPEN)
+		{
+			order.add(note("Open the bank and press Load for this item's live bank options.", DIM));
+		}
 		if (selected.target == Rule.Target.GROUND_ITEM && actions.size() == 1)
 		{
 			order.add(note("Pick the item in game to include any extra ground actions.", DIM));
@@ -445,6 +536,12 @@ final class RuleEditor extends JPanel
 		}
 
 		Rule.Reference origin = distanceType();
+		if (origin == Rule.Reference.BANKING)
+		{
+			cancelPick();
+			save.accept(Rule.banking(selected.id, selected.name, actions, label, menuState));
+			return;
+		}
 		if (origin.needsId() && reference == null)
 		{
 			message(origin == Rule.Reference.TILE ? "Press Use current tile to save a position."

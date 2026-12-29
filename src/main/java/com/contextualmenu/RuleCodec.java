@@ -21,7 +21,8 @@ final class RuleCodec
 	private static final int MAX_ACTIONS = 200;
 	private static final int MAX_CHARS = 512 * 1024;
 	private static final int VERSION = 1;
-	private static final Set<String> REQUIRED = Set.of("target", "id", "name", "comparison", "tiles", "actions", "label");
+	private static final Set<String> DISTANCE_FIELDS = Set.of("target", "id", "name", "comparison", "tiles", "actions", "label");
+	private static final Set<String> BANKING_FIELDS = Set.of("target", "id", "name", "actions", "label", "reference", "bankState");
 	private static final Pattern UNSAFE = Pattern.compile("[<>\\p{C}\\p{Zl}\\p{Zp}]");
 
 	private final Gson gson;
@@ -44,14 +45,21 @@ final class RuleCodec
 			data.addProperty("target", rule.target.name());
 			data.addProperty("id", rule.id);
 			data.addProperty("name", rule.name);
-			data.addProperty("comparison", rule.comparison.name());
-			data.addProperty("tiles", rule.tiles);
+			if (rule.reference == Rule.Reference.BANKING)
+			{
+				data.addProperty("bankState", rule.bankState.name());
+			}
+			else
+			{
+				data.addProperty("comparison", rule.comparison.name());
+				data.addProperty("tiles", rule.tiles);
+			}
 			JsonArray actions = new JsonArray();
 			rule.actions.forEach(actions::add);
 			data.add("actions", actions);
 			data.addProperty("label", rule.label);
 			data.addProperty("reference", rule.reference.name());
-			if (rule.referenceId >= 0)
+			if (rule.reference != Rule.Reference.BANKING && rule.referenceId >= 0)
 			{
 				data.addProperty("referenceId", rule.referenceId);
 				data.addProperty("referenceName", rule.referenceName);
@@ -114,7 +122,7 @@ final class RuleCodec
 		reader.beginObject();
 		Set<String> fields = new HashSet<>();
 		String name = null, label = null, target = null, comparison = null;
-		String reference = null, referenceName = "";
+		String reference = null, referenceName = "", bankState = null;
 		int id = -1, tiles = -1, referenceId = -1;
 		List<String> actions = new ArrayList<>();
 		while (reader.hasNext())
@@ -153,6 +161,9 @@ final class RuleCodec
 				case "reference":
 					reference = string(reader);
 					break;
+				case "bankState":
+					bankState = string(reader);
+					break;
 				case "referenceId":
 					referenceId = number(reader);
 					break;
@@ -164,8 +175,26 @@ final class RuleCodec
 			}
 		}
 		reader.endObject();
-		require(fields.containsAll(REQUIRED), "Incomplete rule");
-		require(reference != null || fields.size() == REQUIRED.size(), "Missing distance reference");
+		if (Rule.Reference.BANKING.name().equals(reference))
+		{
+			require(fields.equals(BANKING_FIELDS), "Invalid banking fields");
+			require(Rule.Target.ITEM.name().equals(target), "Banking requires an inventory item");
+			Rule.BankState state;
+			try
+			{
+				state = Rule.BankState.valueOf(bankState);
+			}
+			catch (IllegalArgumentException ex)
+			{
+				throw new IllegalArgumentException("Unknown bank state", ex);
+			}
+			Rule rule = Rule.banking(id, name, actions, label, state);
+			validate(rule);
+			return rule;
+		}
+		require(bankState == null, "Bank state requires a banking rule");
+		require(fields.containsAll(DISTANCE_FIELDS), "Incomplete rule");
+		require(reference != null || fields.equals(DISTANCE_FIELDS), "Missing distance reference");
 		Rule.Target type;
 		Rule.Comparison operator;
 		Rule.Reference anchor;
@@ -192,7 +221,11 @@ final class RuleCodec
 		require(rule != null && rule.id <= 65535, "Invalid entity ID");
 		checkText(rule.name);
 		checkText(rule.label);
-		if (rule.reference == Rule.Reference.TILE)
+		if (rule.reference == Rule.Reference.BANKING)
+		{
+			require(rule.target == Rule.Target.ITEM && rule.bankState != null, "Invalid banking rule");
+		}
+		else if (rule.reference == Rule.Reference.TILE)
 		{
 			require(ReferenceEntity.validTile(rule.referenceId, rule.referenceName), "Invalid saved tile");
 		}

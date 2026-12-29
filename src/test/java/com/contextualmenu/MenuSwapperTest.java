@@ -20,6 +20,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
+import net.runelite.api.widgets.Widget;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -31,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -158,6 +160,74 @@ public class MenuSwapperTest
 		swapper.apply(List.of(new Rule(Rule.Target.GROUND_ITEM, ItemID.LOGS, "Logs",
 			EQUAL, 2, List.of("Light", "Take"))));
 		verify(menu).setMenuEntries(new MenuEntry[]{other, take, light});
+	}
+
+	@Test
+	public void openingAndClosingTheBankChangesTheSameItemsDefaultWithoutMoving()
+	{
+		List<Rule> rules = List.of(banking(Rule.BankState.OPEN, "Deposit-All"), banking(Rule.BankState.CLOSED, "Fill"));
+		MenuEntry fill = basket("Fill", 3, InterfaceID.Inventory.ITEMS);
+		MenuEntry check = basket("Check", 3, InterfaceID.Inventory.ITEMS);
+		show(fill, check);
+		swapper.apply(rules); // No bank widget yet.
+		verify(menu).setMenuEntries(new MenuEntry[]{check, fill});
+
+		Widget bank = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankmain.UNIVERSE)).thenReturn(bank);
+		MenuEntry all = basket("Deposit-All", 3, InterfaceID.Bankside.ITEMS);
+		MenuEntry one = basket("Deposit-1", 3, InterfaceID.Bankside.ITEMS);
+		show(all, one);
+		swapper.apply(rules);
+		verify(menu).setMenuEntries(new MenuEntry[]{one, all});
+
+		when(bank.isHidden()).thenReturn(true);
+		show(fill, check);
+		swapper.apply(rules);
+		verify(menu, times(2)).setMenuEntries(new MenuEntry[]{check, fill});
+		verify(world, never()).npcs();
+		verify(world, never()).getScene();
+		verify(player, never()).getWorldLocation();
+	}
+
+	@Test
+	public void bankingRequiresTheCorrectInventoryWidgetForTheCurrentState()
+	{
+		List<Rule> rules = List.of(banking(Rule.BankState.OPEN, "Fill"), banking(Rule.BankState.CLOSED, "Fill"));
+		show(basket("Fill", 3, InterfaceID.Bankside.ITEMS), basket("Check", 3, InterfaceID.Bankside.ITEMS));
+		swapper.apply(rules);
+		Widget bank = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankmain.UNIVERSE)).thenReturn(bank);
+		for (int widget : new int[]{InterfaceID.Inventory.ITEMS, InterfaceID.Bankmain.ITEMS,
+			InterfaceID.Bankside.LOOTINGBAG_ITEMS})
+		{
+			show(basket("Fill", 3, widget), basket("Check", 3, widget));
+			swapper.apply(rules);
+		}
+		verifyUnchanged();
+	}
+
+	@Test
+	public void depositXNeverSubstitutesForAMissingCustomAmountOrViceVersa()
+	{
+		Widget bank = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankmain.UNIVERSE)).thenReturn(bank);
+		MenuEntry one = basket("Deposit-1", 3, InterfaceID.Bankside.ITEMS);
+		MenuEntry amount = basket("Deposit-37", 3, InterfaceID.Bankside.ITEMS);
+		MenuEntry prompt = basket("Deposit-X", 3, InterfaceID.Bankside.ITEMS);
+		show(amount, one);
+		swapper.apply(List.of(banking(Rule.BankState.OPEN, "Deposit-X", "Deposit-37")));
+		show(prompt, one);
+		swapper.apply(List.of(banking(Rule.BankState.OPEN, "Deposit-37", "Deposit-X")));
+		verifyUnchanged();
+
+		show(amount, prompt, one);
+		swapper.apply(List.of(banking(Rule.BankState.OPEN, "Deposit-37", "Deposit-X")));
+		verify(menu).setMenuEntries(new MenuEntry[]{one, prompt, amount});
+	}
+
+	private Rule banking(Rule.BankState state, String... options)
+	{
+		return Rule.banking(ItemID.LOG_BASKET_CLOSED, "Log basket", List.of(options), "Basket", state);
 	}
 
 	@Test

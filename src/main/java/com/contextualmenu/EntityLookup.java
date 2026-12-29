@@ -25,6 +25,16 @@ class EntityLookup
 		read(() -> TargetMenu.lookup(client, type, id), callback);
 	}
 
+	void inventory(Consumer<List<InventoryItems.Choice>> callback)
+	{
+		read(() -> InventoryItems.scan(client), callback);
+	}
+
+	void loadBankItem(int id, Rule.BankState state, Consumer<TargetMenu> callback)
+	{
+		read(() -> TargetMenu.banking(client, id, state), callback);
+	}
+
 	void loadReference(Rule.Reference type, int id, Consumer<ReferenceEntity> callback)
 	{
 		read(() -> ReferenceEntity.lookup(client, type, id), callback);

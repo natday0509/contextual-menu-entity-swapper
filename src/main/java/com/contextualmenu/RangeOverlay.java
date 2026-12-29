@@ -65,7 +65,7 @@ final class RangeOverlay extends Overlay
 
 	void showRule(Rule rule)
 	{
-		show(rule == null ? null : new Preview(rule.reference, rule.referenceId, rule.comparison,
+		show(rule == null || rule.reference == Rule.Reference.BANKING ? null : new Preview(rule.reference, rule.referenceId, rule.comparison,
 			rule.tiles, rule.target, rule.id));
 	}
 

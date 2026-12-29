@@ -11,6 +11,7 @@ import net.runelite.api.NPCComposition;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
+import net.runelite.api.widgets.Widget;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -129,6 +130,44 @@ public class TargetMenuTest
 		TargetMenu result = TargetMenu.lookup(client, Rule.Target.NPC, NpcID.BANKER1);
 		assertEquals(NpcID.BANKER2, result.id);
 		assertEquals(List.of("Bank", "Talk-to"), result.actions);
+	}
+
+	@Test
+	public void bankOptionsComeFromTheMatchingBackpackChildIncludingItsSubmenus()
+	{
+		basket();
+		Widget bank = mock(Widget.class);
+		Widget inventory = mock(Widget.class);
+		Widget unrelated = mock(Widget.class);
+		Widget item = mock(Widget.class);
+		when(client.getWidget(InterfaceID.Bankmain.UNIVERSE)).thenReturn(bank);
+		when(client.getWidget(InterfaceID.Bankside.ITEMS)).thenReturn(inventory);
+		when(inventory.getDynamicChildren()).thenReturn(new Widget[]{null, unrelated, item});
+		when(unrelated.getItemId()).thenReturn(ItemID.LOGS);
+		when(unrelated.getActions()).thenReturn(new String[]{"Light"});
+		when(item.getItemId()).thenReturn(BASKET);
+		when(item.getActions()).thenReturn(new String[]{null, "Deposit-1", "Deposit-1", "Deposit-All", "Examine"});
+		when(item.getSubOps()).thenReturn(new String[][]{null, {null, "<col=ffffff>Empty</col>"}});
+		TargetMenu open = TargetMenu.banking(client, BASKET, Rule.BankState.OPEN);
+		assertEquals(List.of("Deposit-1", "Deposit-All", "Empty"), open.actions);
+		TargetMenu closed = TargetMenu.banking(client, BASKET, Rule.BankState.CLOSED);
+		assertTrue(closed.actions.contains("Fill"));
+		assertFalse(closed.actions.contains("Deposit-All"));
+	}
+
+	@Test
+	public void pickerUsesDesiredBankStateEvenWhenPlayerIsInTheOppositeState()
+	{
+		basket();
+		MenuEntry entry = option("Drop", 2);
+		TargetMenu open = TargetMenu.capture(client, entry, Rule.BankState.OPEN);
+		assertTrue(open.actions.containsAll(List.of("Deposit-1", "Deposit-All", "Deposit-X")));
+		assertFalse(open.actions.contains("Drop"));
+		when(entry.getParam1()).thenReturn(InterfaceID.Bankside.ITEMS);
+		when(entry.getOption()).thenReturn("Deposit-1");
+		TargetMenu closed = TargetMenu.capture(client, entry, Rule.BankState.CLOSED);
+		assertTrue(closed.actions.contains("Fill"));
+		assertFalse(closed.actions.contains("Deposit-1"));
 	}
 
 	private ItemComposition basket()
