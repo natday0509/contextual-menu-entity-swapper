@@ -4,13 +4,13 @@ Choose what left-click does on an item or NPC based on your surroundings or
 whether the bank is open. For example, use **Deposit-All** on a log basket
 while banking and **Fill** when the bank is closed.
 
-<img src="docs/rules.png" alt="Searchable list with an expanded rule" width="225"> <img src="docs/editor.png" alt="NPC distance rule for an inventory item" width="225"> <img src="docs/location.png" alt="Location rule set to within five tiles of a saved position" width="225">
+<img src="docs/rules.png" alt="Compact rule cards with search, a toolbar and red delete icons" width="225"> <img src="docs/editor.png" alt="NPC distance rule for an inventory item" width="225"> <img src="docs/location.png" alt="Location rule set to within five tiles of a saved position" width="225">
 
 *Sidebar previews use sample data and RuneLite's look and feel.*
 
 ## Create a rule
 
-1. Open the orange and green arrows in the RuneLite sidebar and select **+ Add rule**.
+1. Open the orange and green arrows in the RuneLite sidebar and select the green **+**.
 2. Enter a **Rule name** or leave it blank for an automatic name.
 3. Choose **When**. For **NPC distance**, select a nearby NPC, use **Pick reference**
    to click one in game, or enter its ID and press **Find**. For **Location**, stand
@@ -24,10 +24,17 @@ while banking and **Fill** when the bank is closed.
 5. Move actions up and down using the arrows. The first action becomes the left
    click. Select **Save rule**.
 
-Search by name, action or ID. Select **Edit** to rename or change a rule, or
-click **×** beside **Export** and confirm to delete it. Expand a rule to see its
-menu order, change its priority or show its range. The first matching rule wins.
-Rules are saved in your RuneLite profile.
+## Manage saved rules
+
+The search bar stays in place while you scroll. Search by name, action or ID.
+Hover over an icon for its name or click **?** for a guide.
+
+- Click a rule name or its list icon to see the condition, target and menu order.
+  The first two toolbar buttons expand or collapse all rules.
+- Use the up and down arrows on a card to change its priority. The first
+  matching rule wins.
+- Select **Edit** to rename or change a rule. Click the red **×** and confirm to
+  delete it. Rules are saved in your RuneLite profile.
 
 ## Banking
 
@@ -63,18 +70,17 @@ one step. Walls do not affect it. When no matching entity is in range, **Over**
 matches. A saved location only applies on the same plane. Use **Within 0** for
 the exact tile or **Within 5** for an 11-by-11 square centred on it.
 
-**Show range in game** previews the boundary while editing. Expand a saved rule
-and click **Show range** to keep one preview visible, then **Hide range** to turn
-it off. A white outline marks the reference. Green means the condition matches.
+**Show range in game** previews the boundary while editing. Click the eye on a
+saved rule to show its range. Click the eye again to hide it. A white outline marks the reference. Green means the condition matches.
 Amber means it does not. For **Under**, the outline shows the last included ring.
 For **Over**, it shows the threshold you need to move beyond. A nearby reference
 must be visible within the search range for its outline to appear.
 
 ## Share rules
 
-**Export** copies one rule to the clipboard. **Export all** copies the full list
-in priority order. Send the JSON text to another player. Location rules include
-the saved coordinates. To import, select **Import**, paste the text and click
+The white **Export** icon on a card copies one rule to the clipboard. The same
+icon in the toolbar copies the full list in priority order. Send the JSON text to another player. Location rules include
+the saved coordinates. To import, click the green down arrow, paste the text and click
 **Preview**. Review the target IDs and left clicks before confirming, especially
 actions such as Drop. Imports append to the current list, which holds up to 100 rules.
 

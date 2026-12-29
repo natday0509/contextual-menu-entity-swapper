@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -85,12 +86,12 @@ public class RulePanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			open();
-			click("+ Add rule");
+			click("Add rule");
 			find(panel, JComboBox.class).get(0).setSelectedItem(Rule.Reference.BANK);
 			field("targetId").setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
 			click("Load");
 			field("ruleName").setText("Away from bank");
-			click("▼");
+			click("Move down");
 			click("Save rule");
 			assertEquals(List.of("Empty", "Fill"), saved.get().get(0).actions);
 			assertEquals("Away from bank", saved.get().get(0).label);
@@ -114,6 +115,117 @@ public class RulePanelTest
 			click("Delete");
 			assertTrue(saved.get().isEmpty());
 		});
+	}
+
+	@Test
+	public void compactToolbarAndCardIconsAreNamedAndExposeDetailsOnDemand() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			saved.set(List.of(basket("Near bank", Rule.Comparison.UNDER, "Fill", "Empty"),
+				basket("Far away", Rule.Comparison.OVER, "Empty", "Fill")));
+			open();
+			for (String name : List.of("Add rule", "Import", "Export all", "Expand all", "Collapse all", "Help",
+				"Show details", "Move up", "Move down", "Export Near bank", "Delete Near bank",
+				"Export Far away", "Delete Far away"))
+			{
+				assertIcon(name);
+			}
+			assertEquals(2, find(panel, JButton.class).stream().filter(b -> "Edit".equals(b.getText())).count());
+			assertFalse(hasLabel("Menu order"));
+			assertFalse(hasLabel("1.  Fill"));
+			assertFalse(hasLabel("1.  Empty"));
+
+			click("Show details");
+			assertIcon("Hide details");
+			assertTrue(hasLabel("1.  Fill"));
+			assertFalse(hasLabel("1.  Empty"));
+			click("Hide details");
+			assertFalse(hasLabel("1.  Fill"));
+
+			click("Expand all");
+			assertTrue(hasLabel("1.  Fill"));
+			assertTrue(hasLabel("1.  Empty"));
+			click("Collapse all");
+			assertFalse(hasLabel("1.  Fill"));
+			assertFalse(hasLabel("1.  Empty"));
+			assertTrue(hasButton("Edit"));
+		});
+	}
+
+	@Test
+	public void searchStaysPinnedAndLongNamesLeaveRoomForTheActions() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			String longName = "W".repeat(40);
+			saved.set(List.of(basket(longName, Rule.Comparison.UNDER, "Fill"),
+				basket("Bank", Rule.Comparison.OVER, "Empty"),
+				basket("Logs", Rule.Comparison.OVER, "Empty"),
+				basket("Woodcutting", Rule.Comparison.OVER, "Empty")));
+			open();
+			panel.setSize(panel.getPreferredSize().width, 280);
+			layoutTree(panel);
+			JScrollPane list = find(panel, JScrollPane.class).get(0);
+			IconTextField search = find(panel, IconTextField.class).get(0);
+			assertEquals(30, search.getHeight());
+			assertFalse(SwingUtilities.isDescendingFrom(search, list));
+			assertTrue(list.getVerticalScrollBar().isVisible());
+			assertTrue(list.getViewport().getViewSize().width <= list.getViewport().getWidth());
+			for (String name : List.of("Edit", "Export " + longName, "Delete " + longName))
+			{
+				JButton button = find(panel, JButton.class).stream().filter(b -> matches(b, name)).findFirst().orElseThrow();
+				assertTrue(button.getWidth() > 0);
+				assertTrue(list.getViewport().getViewRect().contains(
+					SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), list.getViewport().getView())));
+			}
+			list.getVerticalScrollBar().setValue(60);
+			assertTrue(list.getVerticalScrollBar().getValue() > 0);
+			search.setText("Woodcutting");
+			assertEquals(0, list.getVerticalScrollBar().getValue());
+			assertTrue(hasButton("Woodcutting"));
+			assertFalse(hasButton(longName));
+			click("Help");
+			click("Back");
+			assertTrue(hasButton("Woodcutting"));
+			assertFalse(hasButton(longName));
+		});
+	}
+
+	private static void layoutTree(Container root)
+	{
+		root.doLayout();
+		for (Component child : root.getComponents())
+		{
+			if (child instanceof Container)
+			{
+				layoutTree((Container) child);
+			}
+		}
+	}
+
+	@Test
+	public void collapsedRulesCanMoveInBothDirectionsWithoutExpanding() throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			Rule first = basket("First", Rule.Comparison.UNDER, "Fill", "Empty");
+			Rule second = basket("Second", Rule.Comparison.OVER, "Empty", "Fill");
+			saved.set(List.of(first, second));
+			open();
+			click("Move down");
+			assertEquals(List.of(second, first), saved.get());
+			assertFalse(hasButton("Hide details"));
+			click("Move up");
+			assertEquals(List.of(first, second), saved.get());
+			assertFalse(hasButton("Hide details"));
+		});
+	}
+
+	private Rule basket(String label, Rule.Comparison comparison, String... actions)
+	{
+		return new Rule(Rule.Target.ITEM, ItemID.LOG_BASKET_CLOSED, "Log basket", comparison, 2,
+			List.of(actions), label);
 	}
 
 	@Test
@@ -152,7 +264,7 @@ public class RulePanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			open();
-			click("+ Add rule");
+			click("Add rule");
 			find(panel, JComboBox.class).get(0).setSelectedItem(Rule.Reference.OBJECT);
 			field("targetId").setText(String.valueOf(ItemID.LOG_BASKET_CLOSED));
 			click("Load");
@@ -180,7 +292,7 @@ public class RulePanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			open();
-			click("+ Add rule");
+			click("Add rule");
 			JComboBox<?> when = find(panel, JComboBox.class).get(0);
 			assertEquals(Rule.Reference.NPC, when.getSelectedItem());
 			when.setSelectedItem(Rule.Reference.TILE);
@@ -193,7 +305,9 @@ public class RulePanelTest
 			assertEquals(5, rule.tiles);
 			assertEquals(new WorldPoint(3200, 3201, 1), WorldPoint.fromCoord(rule.referenceId));
 			click(rule.label);
+			assertIcon("Show range");
 			click("Show range");
+			assertIcon("Hide range");
 			click("Hide range");
 			click("Edit");
 			field("tiles").setText("0");
@@ -209,7 +323,7 @@ public class RulePanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			open();
-			click("+ Add rule");
+			click("Add rule");
 			field("ruleName").setText("Put away basket");
 			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANKING);
 			assertFalse(combo(Rule.Target.class).isEnabled());
@@ -217,7 +331,7 @@ public class RulePanelTest
 			assertTrue(find(panel, JTextField.class).stream().noneMatch(f -> "tiles".equals(f.getName())));
 			find(panel, InventoryDropdown.class).get(0).setSelectedIndex(1);
 			assertEquals(Integer.toString(ItemID.LOG_BASKET_CLOSED), field("targetId").getText());
-			click("▼");
+			click("Move down");
 			panel.inventoryChanged();
 			click("Save rule");
 			Rule first = saved.get().get(0);
@@ -231,7 +345,7 @@ public class RulePanelTest
 			click("Save rule");
 			click("Deposit basket");
 			assertFalse(hasButton("Show range"));
-			click("+ Add rule");
+			click("Add rule");
 			find(panel, InventoryDropdown.class).get(0).setSelectedIndex(1);
 			combo(Rule.Reference.class).setSelectedItem(Rule.Reference.BANKING);
 			combo(Rule.BankState.class).setSelectedItem(Rule.BankState.CLOSED);
@@ -258,7 +372,7 @@ public class RulePanelTest
 		SwingUtilities.invokeAndWait(() ->
 		{
 			open();
-			click("+ Add rule");
+			click("Add rule");
 			assertEquals(1, find(panel, InventoryDropdown.class).size());
 			combo(Rule.Target.class).setSelectedItem(Rule.Target.NPC);
 			assertTrue(find(panel, InventoryDropdown.class).isEmpty());
@@ -279,11 +393,27 @@ public class RulePanelTest
 
 	private void deleteCard(String label)
 	{
+		String name = "Delete " + label;
+		assertIcon(name);
+		JButton delete = find(panel, JButton.class).stream().filter(b -> matches(b, name)).findFirst().orElseThrow();
+		assertEquals(RuleIcon.REMOVE, delete.getForeground());
+		delete.doClick(0);
+	}
+
+	private void assertIcon(String name)
+	{
 		JButton button = find(panel, JButton.class).stream()
-			.filter(b -> ("Delete " + label).equals(b.getAccessibleContext().getAccessibleName()))
-			.findFirst().orElseThrow();
-		assertEquals("×", button.getText());
-		button.doClick(0);
+			.filter(b -> name.equals(b.getAccessibleContext().getAccessibleName()))
+			.findFirst().orElseThrow(() -> new AssertionError("Missing accessible button " + name));
+		assertTrue(name, button.getText() == null || button.getText().isEmpty());
+		assertNotNull(name, button.getIcon());
+		assertNotNull(name, button.getToolTipText());
+		assertFalse(name, button.getToolTipText().isBlank());
+	}
+
+	private boolean hasLabel(String text)
+	{
+		return find(panel, JLabel.class).stream().anyMatch(l -> text.equals(l.getText()));
 	}
 
 	private JTextField field(String name)
@@ -291,14 +421,20 @@ public class RulePanelTest
 		return find(panel, JTextField.class).stream().filter(f -> name.equals(f.getName())).findFirst().orElseThrow();
 	}
 
+	private static boolean matches(JButton button, String name)
+	{
+		return name.equals(button.getText()) || name.equals(button.getAccessibleContext().getAccessibleName())
+			|| name.equals(button.getToolTipText());
+	}
+
 	private boolean hasButton(String text)
 	{
-		return find(panel, JButton.class).stream().anyMatch(b -> text.equals(b.getText()));
+		return find(panel, JButton.class).stream().anyMatch(b -> matches(b, text));
 	}
 
 	private void click(String text)
 	{
-		find(panel, JButton.class).stream().filter(b -> b.isEnabled() && text.equals(b.getText()))
+		find(panel, JButton.class).stream().filter(b -> b.isEnabled() && matches(b, text))
 			.findFirst().orElseThrow(() -> new AssertionError("No button " + text)).doClick(0);
 	}
 

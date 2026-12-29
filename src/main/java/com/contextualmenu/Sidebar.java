@@ -5,12 +5,9 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.awt.image.BufferedImage;
 import java.util.Locale;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -88,20 +85,6 @@ final class Sidebar
 		button.setForeground(color);
 		button.setBorder(new EmptyBorder(2, 1, 2, 1));
 		return button;
-	}
-
-	static ImageIcon disclosure(boolean open)
-	{
-		BufferedImage icon = new BufferedImage(9, 9, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = icon.createGraphics();
-		g.setColor(DIM);
-		if (open)
-		{
-			g.rotate(Math.PI / 2, 4.5, 4.5);
-		}
-		g.fillPolygon(new int[]{2, 7, 2}, new int[]{0, 4, 9}, 3);
-		g.dispose();
-		return new ImageIcon(icon);
 	}
 
 	static JButton arrow(boolean up, boolean enabled, Runnable action)
