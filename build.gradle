@@ -22,12 +22,14 @@ dependencies {
 	compileOnly 'org.projectlombok:lombok:1.18.30'
 	annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
-	testImplementation 'junit:junit:4.12'
+	testImplementation 'junit:junit:4.13.2'
+	testImplementation 'org.mockito:mockito-core:4.11.0'
 	testImplementation group: 'net.runelite', name:'client', version: runeLiteVersion
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
 
 group = 'com.contextualmenu'
+version = '0.0.1'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
@@ -39,13 +41,18 @@ tasks.register('run', JavaExec) {
 	mainClass = pluginMainClass
 
 	jvmArgs "-ea"
+	// RuneLite's macOS full-screen adapter needs this on JDK 17.
+	if (System.getProperty('os.name').startsWith('Mac')) {
+		jvmArgs '--add-opens=java.desktop/com.apple.eawt=ALL-UNNAMED'
+	}
 	args "--developer-mode", "--debug"
 }
 
 tasks.register('shadowJar', Jar) {
 	dependsOn configurations.testRuntimeClasspath
 	manifest {
-		attributes('Main-Class': pluginMainClass, 'Multi-Release': true)
+		attributes('Main-Class': pluginMainClass, 'Multi-Release': true,
+			'Add-Opens': 'java.desktop/com.apple.eawt', 'Implementation-Version': project.version)
 	}
 
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE

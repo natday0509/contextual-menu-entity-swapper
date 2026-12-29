@@ -1,0 +1,163 @@
+package com.contextualmenu;
+
+import java.util.List;
+import java.util.Objects;
+
+/** Immutable snapshot. Rules and actions both run in top-to-bottom sidebar order. */
+final class Rule
+{
+	enum Target
+	{
+		ITEM("Inventory item"), NPC("NPC"), GROUND_ITEM("Ground item");
+
+		final String label;
+
+		Target(String label)
+		{
+			this.label = label;
+		}
+
+		Reference defaultReference()
+		{
+			return this == ITEM ? Reference.BANK : Reference.TARGET;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	enum Reference
+	{
+		NPC("NPC distance"),
+		TILE("Location"),
+		OBJECT("Object distance"),
+		GROUND_ITEM("Ground item distance"),
+		BANK("Bank distance"),
+		TARGET("Hovered target");
+
+		final String label;
+
+		Reference(String label)
+		{
+			this.label = label;
+		}
+
+		boolean needsId()
+		{
+			return this != BANK && this != TARGET;
+		}
+
+		int limit()
+		{
+			return this == TARGET || this == TILE ? 104 : 20;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	enum Comparison
+	{
+		OVER("Over"), UNDER("Under"), EQUAL("Equal"), WITHIN("Within");
+
+		final String label;
+
+		Comparison(String label)
+		{
+			this.label = label;
+		}
+
+		boolean matches(int distance, int tiles)
+		{
+			switch (this)
+			{
+				case OVER:
+					return distance > tiles;
+				case WITHIN:
+					return distance <= tiles;
+				case UNDER:
+					return distance < tiles;
+				default:
+					return distance == tiles;
+			}
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	final Target target;
+	final int id;
+	final String name;
+	final String label;
+	final Comparison comparison;
+	final int tiles;
+	final List<String> actions;
+	final Reference reference;
+	final int referenceId;
+	final String referenceName;
+
+	Rule(Target target, int id, String name, Comparison comparison, int tiles, List<String> actions)
+	{
+		this(target, id, name, comparison, tiles, actions, name);
+	}
+
+	Rule(Target target, int id, String name, Comparison comparison, int tiles, List<String> actions, String label)
+	{
+		this(target, id, name, comparison, tiles, actions, label, target.defaultReference(), -1, "");
+	}
+
+	Rule(Target target, int id, String name, Comparison comparison, int tiles, List<String> actions,
+		String label, Reference reference, int referenceId, String referenceName)
+	{
+		this.label = Objects.requireNonNull(label);
+		this.target = Objects.requireNonNull(target);
+		this.comparison = Objects.requireNonNull(comparison);
+		this.name = Objects.requireNonNull(name);
+		this.actions = List.copyOf(actions);
+		this.reference = Objects.requireNonNull(reference);
+		this.referenceName = Objects.requireNonNull(referenceName);
+		if (id < 0 || id > 65535 || label.isBlank() || label.length() > 40 || name.isBlank()
+			|| tiles < 0 || tiles > reference.limit() || actions.isEmpty() || actions.stream().anyMatch(String::isBlank))
+		{
+			throw new IllegalArgumentException("Invalid target, distance or action order");
+		}
+		if (reference == Reference.TARGET && target == Target.ITEM)
+		{
+			throw new IllegalArgumentException("An inventory item has no location. Choose a nearby entity.");
+		}
+		if (reference == Reference.TILE)
+		{
+			if (!ReferenceEntity.validTile(referenceId, referenceName))
+			{
+				throw new IllegalArgumentException("Invalid saved tile");
+			}
+		}
+		else if (reference.needsId() ? referenceId < 0 || referenceId > 65535 || referenceName.isBlank()
+			: referenceId != -1 || !referenceName.isEmpty())
+		{
+			throw new IllegalArgumentException("Invalid distance reference");
+		}
+		this.referenceId = referenceId;
+		this.id = id;
+		this.tiles = tiles;
+	}
+
+	String distanceLabel()
+	{
+		if (reference == Reference.TILE)
+		{
+			return "Tile " + referenceName;
+		}
+		return reference.needsId() ? reference + " / " + referenceName + " #" + referenceId : reference.label;
+	}
+}

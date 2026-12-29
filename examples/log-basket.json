@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "target": "ITEM",
+      "id": 28140,
+      "name": "Log basket",
+      "comparison": "UNDER",
+      "tiles": 3,
+      "actions": [
+        "Fill",
+        "Empty"
+      ],
+      "label": "Closed basket - Fill",
+      "reference": "BANK"
+    },
+    {
+      "target": "ITEM",
+      "id": 28140,
+      "name": "Log basket",
+      "comparison": "OVER",
+      "tiles": 2,
+      "actions": [
+        "Empty",
+        "Fill"
+      ],
+      "label": "Closed basket - Empty",
+      "reference": "BANK"
+    },
+    {
+      "target": "ITEM",
+      "id": 28142,
+      "name": "Log basket",
+      "comparison": "UNDER",
+      "tiles": 3,
+      "actions": [
+        "Fill",
+        "Empty"
+      ],
+      "label": "Open basket - Fill",
+      "reference": "BANK"
+    },
+    {
+      "target": "ITEM",
+      "id": 28142,
+      "name": "Log basket",
+      "comparison": "OVER",
+      "tiles": 2,
+      "actions": [
+        "Empty",
+        "Fill"
+      ],
+      "label": "Open basket - Empty",
+      "reference": "BANK"
+    }
+  ]
+}
